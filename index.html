@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>音频分贝检测</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17202a;
+      --muted: #647181;
+      --line: #d9e0e8;
+      --paper: #f7f9fb;
+      --panel: #ffffff;
+      --blue: #2364aa;
+      --green: #0b7a53;
+      --red: #c43b3b;
+      --amber: #a66c00;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Microsoft YaHei", sans-serif;
+      letter-spacing: 0;
+    }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .bar {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 720;
+    }
+
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 24px auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    .tool {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .dropzone {
+      min-height: 300px;
+      padding: 22px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragging {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(35, 100, 170, 0.12);
+    }
+
+    .drop-inner {
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+    }
+
+    .file-icon {
+      width: 66px;
+      height: 82px;
+      border: 2px solid var(--blue);
+      border-radius: 6px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      color: var(--blue);
+      font-size: 18px;
+      font-weight: 760;
+    }
+
+    .file-icon::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 20px;
+      height: 20px;
+      background: var(--panel);
+      border-left: 2px solid var(--blue);
+      border-bottom: 2px solid var(--blue);
+      border-bottom-left-radius: 4px;
+    }
+
+    .primary {
+      appearance: none;
+      border: 0;
+      border-radius: 6px;
+      background: var(--blue);
+      color: #fff;
+      min-height: 42px;
+      padding: 0 16px;
+      font-size: 15px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .secondary {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--ink);
+      min-height: 38px;
+      padding: 0 12px;
+      font-size: 14px;
+      font-weight: 620;
+      cursor: pointer;
+    }
+
+    .hint,
+    .meta,
+    .note {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    input[type="file"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .results {
+      min-height: 300px;
+      padding: 22px;
+      display: grid;
+      gap: 18px;
+      align-content: start;
+    }
+
+    .calibration {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .calibration h2,
+    .batch h2 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.2;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .field input {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 10px;
+      color: var(--ink);
+      background: var(--panel);
+      font: inherit;
+    }
+
+    .cal-status {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .batch {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .batch-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .batch-status {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 22px;
+    }
+
+    .file-drop,
+    .batch-drop {
+      min-height: 88px;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+    }
+
+    .file-drop.dragging,
+    .batch-drop.dragging {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(35, 100, 170, 0.12);
+      color: var(--ink);
+    }
+
+    .empty {
+      min-height: 254px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      min-height: 112px;
+      display: grid;
+      align-content: space-between;
+      gap: 12px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .meter {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e8edf2;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+    }
+
+    .meter-fill.hot {
+      background: var(--amber);
+    }
+
+    .meter-fill.clip {
+      background: var(--red);
+    }
+
+    dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 8px 14px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    dt {
+      color: var(--muted);
+    }
+
+    dd {
+      margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px 8px;
+      border-top: 1px solid var(--line);
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    .note {
+      padding: 14px 16px;
+      border-left: 4px solid var(--blue);
+      background: #eef4fb;
+    }
+
+    .error {
+      color: var(--red);
+      font-weight: 650;
+    }
+
+    @media (max-width: 820px) {
+      .tool {
+        grid-template-columns: 1fr;
+      }
+
+      .summary {
+        grid-template-columns: 1fr;
+      }
+
+      .cal-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .bar {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 16px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <h1>音频分贝检测</h1>
+      <div class="meta">本地分析文件，不上传音频</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="tool">
+      <div class="panel dropzone" id="dropzone">
+        <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus">
+        <span class="drop-inner">
+          <span class="file-icon">AUD</span>
+          <button class="primary" type="button" id="chooseButton">选择音频文件</button>
+          <span class="hint">也可以把音频文件拖到这里</span>
+        </span>
+      </div>
+
+      <section class="panel results" id="results">
+        <div class="empty">选择一个音频文件后，这里会显示 dBFS 和校准后的 dB SPL 估算结果。</div>
+      </section>
+    </section>
+
+    <section class="panel calibration">
+      <h2>声压级校准</h2>
+      <input id="calibrationFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus">
+      <div class="file-drop" id="calibrationDropzone">把校准音频拖到这里，或点击选择校准音频</div>
+      <div class="cal-grid">
+        <label class="field">
+          已知校准声压级 dB SPL
+          <input id="knownSplInput" type="number" step="0.1" value="94">
+        </label>
+        <label class="field">
+          手动偏移量 dB
+          <input id="offsetInput" type="number" step="0.01" placeholder="未校准">
+        </label>
+        <button class="secondary" type="button" id="calibrateButton">选择校准音频</button>
+      </div>
+      <div class="cal-status" id="calStatus">未校准时只能显示 dBFS。校准后：dB SPL = dBFS + 偏移量。</div>
+    </section>
+
+    <section class="panel batch">
+      <h2>批量统一音频音量</h2>
+      <input id="batchFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" multiple>
+      <input id="referenceFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus">
+      <div class="batch-drop" id="batchDropzone">把多个音频文件拖到这里，或点击下方按钮选择文件</div>
+      <div class="file-drop" id="referenceDropzone">把参考音频拖到这里，或点击“用参考音频设为标准”</div>
+      <div class="cal-grid">
+        <label class="field">
+          目标响度 LUFS（近似）
+          <input id="targetRmsInput" type="number" step="0.1" value="-16.0">
+        </label>
+        <label class="field">
+          峰值上限 dBFS
+          <input id="peakLimitInput" type="number" step="0.1" value="-1">
+        </label>
+        <div class="batch-actions">
+          <button class="secondary" type="button" id="batchChooseButton">选择多个音频</button>
+          <button class="secondary" type="button" id="referenceChooseButton">用参考音频设为标准</button>
+          <button class="primary" type="button" id="batchRunButton">生成统一音量文件</button>
+        </div>
+      </div>
+      <div class="batch-status" id="batchStatus">可手填目标响度，也可选择一个参考音频作为标准。网页会导出 WAV；精确 LUFS 和保留 MP3 等原格式请用同目录的批量脚本。</div>
+    </section>
+
+    <section class="note">
+      要得到现实空间里的 dB SPL，需要用同一麦克风、同一录音增益录一段已知声压级的校准声音。常见做法是用 1 kHz / 94 dB SPL 声级校准器录一段音频，再用它计算偏移量。
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const chooseButton = document.getElementById("chooseButton");
+    const dropzone = document.getElementById("dropzone");
+    const results = document.getElementById("results");
+    const knownSplInput = document.getElementById("knownSplInput");
+    const offsetInput = document.getElementById("offsetInput");
+    const calibrationFileInput = document.getElementById("calibrationFileInput");
+    const calibrationDropzone = document.getElementById("calibrationDropzone");
+    const calibrateButton = document.getElementById("calibrateButton");
+    const calStatus = document.getElementById("calStatus");
+    const batchFileInput = document.getElementById("batchFileInput");
+    const referenceFileInput = document.getElementById("referenceFileInput");
+    const batchChooseButton = document.getElementById("batchChooseButton");
+    const referenceChooseButton = document.getElementById("referenceChooseButton");
+    const batchRunButton = document.getElementById("batchRunButton");
+    const batchStatus = document.getElementById("batchStatus");
+    const targetRmsInput = document.getElementById("targetRmsInput");
+    const peakLimitInput = document.getElementById("peakLimitInput");
+    const batchDropzone = document.getElementById("batchDropzone");
+    const referenceDropzone = document.getElementById("referenceDropzone");
+    let currentFile = null;
+    let currentAudioBuffer = null;
+    let batchFiles = [];
+
+    loadCalibration();
+
+    ["dragover", "drop"].forEach((name) => {
+      window.addEventListener(name, (event) => {
+        event.preventDefault();
+      });
+    });
+
+    chooseButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      fileInput.click();
+    });
+
+    dropzone.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) analyzeFile(fileInput.files[0]);
+    });
+
+    offsetInput.addEventListener("change", () => {
+      saveCalibration();
+      updateCalibrationStatus();
+      rerenderCurrentAnalysis();
+    });
+
+    calibrateButton.addEventListener("click", async () => {
+      calibrationFileInput.click();
+    });
+
+    calibrationFileInput.addEventListener("change", async () => {
+      if (calibrationFileInput.files.length) {
+        await calibrateWithFile(calibrationFileInput.files[0]);
+      }
+    });
+
+    batchChooseButton.addEventListener("click", () => {
+      batchFileInput.click();
+    });
+
+    referenceChooseButton.addEventListener("click", () => {
+      referenceFileInput.click();
+    });
+
+    referenceFileInput.addEventListener("change", async () => {
+      if (referenceFileInput.files.length) {
+        await setStandardFromReference(referenceFileInput.files[0]);
+      }
+    });
+
+    batchFileInput.addEventListener("change", () => {
+      setBatchFiles(Array.from(batchFileInput.files));
+    });
+
+    batchRunButton.addEventListener("click", normalizeBatchFiles);
+
+    setupDropTarget(calibrationDropzone, {
+      multiple: false,
+      onClick: () => calibrationFileInput.click(),
+      onFiles: async (files) => {
+        if (files[0]) await calibrateWithFile(files[0]);
+      },
+    });
+
+    setupDropTarget(referenceDropzone, {
+      multiple: false,
+      onClick: () => referenceFileInput.click(),
+      onFiles: async (files) => {
+        if (files[0]) await setStandardFromReference(files[0]);
+      },
+    });
+
+    setupDropTarget(batchDropzone, {
+      multiple: true,
+      onClick: () => batchFileInput.click(),
+      onFiles: (files) => setBatchFiles(files),
+    });
+
+    setupDropTarget(dropzone, {
+      multiple: false,
+      onFiles: async (files) => {
+        if (files[0]) await analyzeFile(files[0]);
+      },
+    });
+
+    function dbfs(value) {
+      if (!value || value <= 0) return null;
+      return 20 * Math.log10(value);
+    }
+
+    function formatDb(value) {
+      return value === null ? "-inf" : `${value.toFixed(2)} dBFS`;
+    }
+
+    function formatDuration(seconds) {
+      const minutes = Math.floor(seconds / 60);
+      const remain = seconds - minutes * 60;
+      return `${minutes}:${remain.toFixed(2).padStart(5, "0")}`;
+    }
+
+    function meterWidth(value) {
+      if (value === null) return 0;
+      return Math.max(0, Math.min(100, ((value + 60) / 60) * 100));
+    }
+
+    function meterClass(value) {
+      if (value !== null && value >= -0.1) return "clip";
+      if (value !== null && value >= -6) return "hot";
+      return "";
+    }
+
+    async function analyzeFile(file) {
+      results.innerHTML = `<div class="empty">正在分析 ${escapeHtml(file.name)}...</div>`;
+
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const buffer = await file.arrayBuffer();
+        const audioBuffer = await audioContext.decodeAudioData(buffer.slice(0));
+        await audioContext.close();
+        currentFile = file;
+        currentAudioBuffer = audioBuffer;
+        renderAnalysis(file, audioBuffer);
+      } catch (error) {
+        results.innerHTML = `<div class="empty error">无法读取这个音频：${escapeHtml(error.message || String(error))}</div>`;
+      }
+    }
+
+    function renderAnalysis(file, audioBuffer) {
+      const channelRows = [];
+      let totalSquares = 0;
+      let totalSamples = 0;
+      let totalPeak = 0;
+
+      for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
+        const data = audioBuffer.getChannelData(channel);
+        let peak = 0;
+        let squares = 0;
+
+        for (let index = 0; index < data.length; index++) {
+          const sample = data[index];
+          const abs = Math.abs(sample);
+          if (abs > peak) peak = abs;
+          squares += sample * sample;
+        }
+
+        totalSquares += squares;
+        totalSamples += data.length;
+        if (peak > totalPeak) totalPeak = peak;
+
+        const peakDb = dbfs(peak);
+        const rmsDb = dbfs(Math.sqrt(squares / data.length));
+        channelRows.push({ channel: channel + 1, peakDb, rmsDb });
+      }
+
+      const peakDb = dbfs(totalPeak);
+      const rmsDb = dbfs(Math.sqrt(totalSquares / totalSamples));
+      const peakClass = meterClass(peakDb);
+      const rmsClass = meterClass(rmsDb);
+      const splOffset = getSplOffset();
+      const peakSpl = toSpl(peakDb, splOffset);
+      const rmsSpl = toSpl(rmsDb, splOffset);
+
+      results.innerHTML = `
+        <div class="summary">
+          <div class="metric">
+            <span>峰值音量</span>
+            <strong>${formatDb(peakDb)}</strong>
+            <span>${formatSplLine(peakSpl, "估算峰值声压级")}</span>
+            <div class="meter"><div class="meter-fill ${peakClass}" style="width:${meterWidth(peakDb)}%"></div></div>
+          </div>
+          <div class="metric">
+            <span>平均音量 RMS</span>
+            <strong>${formatDb(rmsDb)}</strong>
+            <span>${formatSplLine(rmsSpl, "估算平均声压级")}</span>
+            <div class="meter"><div class="meter-fill ${rmsClass}" style="width:${meterWidth(rmsDb)}%"></div></div>
+          </div>
+        </div>
+
+        <dl>
+          <dt>文件</dt><dd>${escapeHtml(file.name)}</dd>
+          <dt>大小</dt><dd>${formatBytes(file.size)}</dd>
+          <dt>声道数</dt><dd>${audioBuffer.numberOfChannels}</dd>
+          <dt>采样率</dt><dd>${audioBuffer.sampleRate} Hz</dd>
+          <dt>时长</dt><dd>${formatDuration(audioBuffer.duration)}</dd>
+        </dl>
+
+        ${splOffset === null ? `<div class="note">当前未校准，只能准确比较文件内部电平。填入偏移量或选择校准音频后，会显示 dB SPL 估算值。</div>` : ""}
+        ${renderChannelTable(channelRows, splOffset)}
+      `;
+    }
+
+    async function calibrateWithFile(file) {
+      const knownSpl = Number(knownSplInput.value);
+      if (!Number.isFinite(knownSpl)) {
+        calStatus.innerHTML = `<span class="error">请输入已知校准声压级</span>`;
+        return;
+      }
+
+      calStatus.textContent = `正在分析校准文件 ${file.name}...`;
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const buffer = await file.arrayBuffer();
+        const audioBuffer = await audioContext.decodeAudioData(buffer.slice(0));
+        await audioContext.close();
+        const rmsDb = analyzeBuffer(audioBuffer).rmsDb;
+        if (rmsDb === null) {
+          calStatus.innerHTML = `<span class="error">校准文件是静音，无法计算偏移量</span>`;
+          return;
+        }
+        const offset = knownSpl - rmsDb;
+        offsetInput.value = offset.toFixed(2);
+        calibrationDropzone.textContent = `已用 ${file.name} 完成校准`;
+        saveCalibration();
+        updateCalibrationStatus(rmsDb, file.name);
+        rerenderCurrentAnalysis();
+      } catch (error) {
+        calStatus.innerHTML = `<span class="error">无法读取校准音频：${escapeHtml(error.message || String(error))}</span>`;
+      }
+    }
+
+    function analyzeBuffer(audioBuffer) {
+      let totalSquares = 0;
+      let weightedSquares = 0;
+      let totalSamples = 0;
+      let totalPeak = 0;
+
+      for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
+        const data = audioBuffer.getChannelData(channel);
+        const weighted = weightedSamples(data, audioBuffer.sampleRate);
+        for (let index = 0; index < data.length; index++) {
+          const sample = data[index];
+          const abs = Math.abs(sample);
+          if (abs > totalPeak) totalPeak = abs;
+          totalSquares += sample * sample;
+          weightedSquares += weighted[index] * weighted[index];
+        }
+        totalSamples += data.length;
+      }
+
+      const loudnessDb = dbfs(Math.sqrt(weightedSquares / totalSamples));
+      return {
+        peakDb: dbfs(totalPeak),
+        rmsDb: dbfs(Math.sqrt(totalSquares / totalSamples)),
+        loudnessDb,
+      };
+    }
+
+    function weightedSamples(data, sampleRate) {
+      const highPassed = onePoleHighpass(data, sampleRate, 150);
+      return highShelf(highPassed, sampleRate, 2000, 1.45);
+    }
+
+    function onePoleHighpass(data, sampleRate, cutoffHz) {
+      const output = new Float32Array(data.length);
+      const rc = 1 / (2 * Math.PI * cutoffHz);
+      const dt = 1 / sampleRate;
+      const alpha = rc / (rc + dt);
+      let previousOutput = 0;
+      let previousInput = data[0] || 0;
+      for (let index = 0; index < data.length; index++) {
+        const value = alpha * (previousOutput + data[index] - previousInput);
+        output[index] = value;
+        previousOutput = value;
+        previousInput = data[index];
+      }
+      return output;
+    }
+
+    function highShelf(data, sampleRate, cutoffHz, highGain) {
+      const output = new Float32Array(data.length);
+      const alpha = Math.exp(-2 * Math.PI * cutoffHz / sampleRate);
+      let low = 0;
+      for (let index = 0; index < data.length; index++) {
+        low = (1 - alpha) * data[index] + alpha * low;
+        const high = data[index] - low;
+        output[index] = low + high * highGain;
+      }
+      return output;
+    }
+
+    async function normalizeBatchFiles() {
+      const files = batchFiles;
+      if (!files.length) {
+        batchStatus.innerHTML = `<span class="error">请先选择音频文件</span>`;
+        return;
+      }
+
+      const targetLoudness = Number(targetRmsInput.value);
+      const peakLimit = Number(peakLimitInput.value);
+      if (!Number.isFinite(targetLoudness) || !Number.isFinite(peakLimit) || peakLimit > 0) {
+        batchStatus.innerHTML = `<span class="error">请输入有效目标音量；峰值上限不能高于 0 dBFS</span>`;
+        return;
+      }
+
+      batchRunButton.disabled = true;
+      let done = 0;
+      let skipped = 0;
+      try {
+        for (const file of files) {
+          batchStatus.textContent = `正在处理 ${done + skipped + 1}/${files.length}: ${file.name}`;
+          const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const buffer = await file.arrayBuffer();
+          const audioBuffer = await audioContext.decodeAudioData(buffer.slice(0));
+          await audioContext.close();
+          const stats = analyzeBuffer(audioBuffer);
+          if (stats.rmsDb === null) {
+            skipped += 1;
+            continue;
+          }
+
+          const wantedGain = targetLoudness - stats.loudnessDb;
+          const peakSafeGain = stats.peakDb === null ? wantedGain : peakLimit - stats.peakDb;
+          const gainDb = Math.min(wantedGain, peakSafeGain);
+          const output = renderNormalizedWav(audioBuffer, gainDb);
+          downloadBlob(output, normalizedName(file.name));
+          done += 1;
+          await delay(150);
+        }
+        batchStatus.textContent = `完成：按 ${targetLoudness.toFixed(2)} LUFS 近似标准生成 ${done} 个文件，跳过 ${skipped} 个静音文件。`;
+      } catch (error) {
+        batchStatus.innerHTML = `<span class="error">处理失败：${escapeHtml(error.message || String(error))}</span>`;
+      } finally {
+        batchRunButton.disabled = false;
+      }
+    }
+
+    function setBatchFiles(files) {
+      batchFiles = files.filter((file) => file.type.startsWith("audio/") || hasAudioExtension(file.name));
+      if (!batchFiles.length) {
+        batchStatus.textContent = files.length ? "没有识别到支持的音频文件。" : "未选择文件。";
+        batchDropzone.textContent = "把多个音频文件拖到这里，或点击下方按钮选择文件";
+        return;
+      }
+      batchStatus.textContent = `已选择 ${batchFiles.length} 个音频文件。`;
+      batchDropzone.textContent = `已放入 ${batchFiles.length} 个音频文件，可以继续调整标准后生成。`;
+    }
+
+    function hasAudioExtension(fileName) {
+      return /\.(wav|mp3|m4a|aac|flac|ogg|opus|aif|aiff|wma)$/i.test(fileName);
+    }
+
+    async function setStandardFromReference(file) {
+      batchStatus.textContent = `正在读取参考音频 ${file.name}...`;
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const buffer = await file.arrayBuffer();
+        const audioBuffer = await audioContext.decodeAudioData(buffer.slice(0));
+        await audioContext.close();
+        const stats = analyzeBuffer(audioBuffer);
+        if (stats.rmsDb === null) {
+          batchStatus.innerHTML = `<span class="error">参考音频是静音，不能作为标准</span>`;
+          return;
+        }
+        targetRmsInput.value = stats.loudnessDb.toFixed(2);
+        referenceDropzone.textContent = `参考标准：${file.name}`;
+        batchStatus.textContent = `已用 ${file.name} 设为标准：${stats.loudnessDb.toFixed(2)} LUFS 近似响度。`;
+      } catch (error) {
+        batchStatus.innerHTML = `<span class="error">无法读取参考音频：${escapeHtml(error.message || String(error))}</span>`;
+      }
+    }
+
+    function setupDropTarget(element, options) {
+      element.addEventListener("click", (event) => {
+        if (event.target.closest("button")) return;
+        if (options.onClick) options.onClick();
+      });
+
+      ["dragenter", "dragover"].forEach((name) => {
+        element.addEventListener(name, (event) => {
+          event.preventDefault();
+          element.classList.add("dragging");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((name) => {
+        element.addEventListener(name, (event) => {
+          event.preventDefault();
+          element.classList.remove("dragging");
+        });
+      });
+
+      element.addEventListener("drop", async (event) => {
+        const files = Array.from(event.dataTransfer.files).filter((file) =>
+          file.type.startsWith("audio/") || hasAudioExtension(file.name)
+        );
+        if (!files.length) return;
+        await options.onFiles(options.multiple ? files : files.slice(0, 1));
+      });
+    }
+
+    function renderNormalizedWav(audioBuffer, gainDb) {
+      const channels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const frames = audioBuffer.length;
+      const bytesPerSample = 2;
+      const blockAlign = channels * bytesPerSample;
+      const dataSize = frames * blockAlign;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+      let offset = 0;
+
+      writeString(view, offset, "RIFF"); offset += 4;
+      view.setUint32(offset, 36 + dataSize, true); offset += 4;
+      writeString(view, offset, "WAVE"); offset += 4;
+      writeString(view, offset, "fmt "); offset += 4;
+      view.setUint32(offset, 16, true); offset += 4;
+      view.setUint16(offset, 1, true); offset += 2;
+      view.setUint16(offset, channels, true); offset += 2;
+      view.setUint32(offset, sampleRate, true); offset += 4;
+      view.setUint32(offset, sampleRate * blockAlign, true); offset += 4;
+      view.setUint16(offset, blockAlign, true); offset += 2;
+      view.setUint16(offset, 16, true); offset += 2;
+      writeString(view, offset, "data"); offset += 4;
+      view.setUint32(offset, dataSize, true); offset += 4;
+
+      const gain = Math.pow(10, gainDb / 20);
+      const channelData = [];
+      for (let channel = 0; channel < channels; channel++) {
+        channelData.push(audioBuffer.getChannelData(channel));
+      }
+
+      for (let frame = 0; frame < frames; frame++) {
+        for (let channel = 0; channel < channels; channel++) {
+          const sample = Math.max(-1, Math.min(1, channelData[channel][frame] * gain));
+          const intSample = sample < 0 ? sample * 32768 : sample * 32767;
+          view.setInt16(offset, Math.round(intSample), true);
+          offset += 2;
+        }
+      }
+
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function writeString(view, offset, value) {
+      for (let index = 0; index < value.length; index++) {
+        view.setUint8(offset + index, value.charCodeAt(index));
+      }
+    }
+
+    function downloadBlob(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function normalizedName(fileName) {
+      return fileName.replace(/\.[^.]+$/i, "") + "_normalized.wav";
+    }
+
+    function delay(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function renderChannelTable(rows, splOffset) {
+      if (rows.length <= 1) return "";
+      return `
+        <table>
+          <thead>
+            <tr><th>声道</th><th>峰值</th><th>RMS</th>${splOffset === null ? "" : "<th>RMS dB SPL</th>"}</tr>
+          </thead>
+          <tbody>
+            ${rows.map((row) => `
+              <tr>
+                <td>${row.channel}</td>
+                <td>${formatDb(row.peakDb)}</td>
+                <td>${formatDb(row.rmsDb)}</td>
+                ${splOffset === null ? "" : `<td>${formatSpl(toSpl(row.rmsDb, splOffset))}</td>`}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function getSplOffset() {
+      if (offsetInput.value.trim() === "") return null;
+      const value = Number(offsetInput.value);
+      return Number.isFinite(value) ? value : null;
+    }
+
+    function toSpl(dbValue, splOffset) {
+      if (dbValue === null || splOffset === null) return null;
+      return dbValue + splOffset;
+    }
+
+    function formatSpl(value) {
+      return value === null ? "未校准" : `${value.toFixed(2)} dB SPL`;
+    }
+
+    function formatSplLine(value, label) {
+      return value === null ? "dB SPL 未校准" : `${label}: ${formatSpl(value)}`;
+    }
+
+    function saveCalibration() {
+      localStorage.setItem("wavDbMeterKnownSpl", knownSplInput.value);
+      localStorage.setItem("wavDbMeterSplOffset", offsetInput.value);
+    }
+
+    function loadCalibration() {
+      const knownSpl = localStorage.getItem("wavDbMeterKnownSpl");
+      const splOffset = localStorage.getItem("wavDbMeterSplOffset");
+      if (knownSpl !== null) knownSplInput.value = knownSpl;
+      if (splOffset !== null) offsetInput.value = splOffset;
+      updateCalibrationStatus();
+    }
+
+    function updateCalibrationStatus(calibrationRmsDb = null, fileName = null) {
+      const offset = getSplOffset();
+      if (offset === null) {
+        calStatus.textContent = "未校准时只能显示 dBFS。校准后：dB SPL = dBFS + 偏移量。";
+        return;
+      }
+      const source = fileName ? `，来自 ${fileName}` : "";
+      const base = `当前偏移量：${offset.toFixed(2)} dB${source}`;
+      calStatus.textContent = calibrationRmsDb === null
+        ? `${base}。`
+        : `${base}。校准文件 RMS 为 ${formatDb(calibrationRmsDb)}。`;
+    }
+
+    function rerenderCurrentAnalysis() {
+      if (currentFile && currentAudioBuffer) {
+        renderAnalysis(currentFile, currentAudioBuffer);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+  </script>
+</body>
+</html>
